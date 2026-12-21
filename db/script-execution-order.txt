@@ -1,0 +1,49 @@
+BatchPrint - SQL script execution order
+=======================================
+
+Run the scripts against the App database (the one in ConnectionStrings:App, e.g. BatchPrint).
+The database and the logins must already exist; these scripts create the four tables, their
+constraints and their indexes (indexes are declared inside each CREATE TABLE).
+
+Every script checks before it creates ("IF OBJECT_ID(...) IS NULL" / "IF NOT EXISTS"), so running
+them again skips what already exists. Nothing is ever dropped or changed, and no data is lost.
+
+
+ORDER (top to bottom)
+---------------------
+
+  1. 01-tables\01-LabelPrintRun.sql
+  2. 01-tables\02-LabelPrintItem.sql                       (references LabelPrintRun)
+  3. 01-tables\03-LabelPrintJob.sql                        (references LabelPrintRun and LabelPrintItem)
+  4. 01-tables\04-LabelPrintRunEvent.sql                   (references LabelPrintRun)
+  5. 02-constraints\01-FK-LabelPrintItem-CurrentJob.sql    (needs LabelPrintItem and LabelPrintJob)
+
+Why this order: LabelPrintItem and LabelPrintJob point at each other. LabelPrintItem is created
+first without its link to LabelPrintJob, LabelPrintJob is created next with its link to
+LabelPrintItem, and step 5 adds the link LabelPrintItem.CurrentJobId -> LabelPrintJob.
+
+
+HOW TO RUN
+----------
+
+SSMS: connect to the App database, open each file in the order above and press Execute (F5).
+
+sqlcmd, from this db folder, all five in order in one command (-b stops at the first error;
+-E = Windows login, or use -U <login> -P <password> for a SQL login):
+
+  sqlcmd -S <server> -d BatchPrint -E -b -i 01-tables\01-LabelPrintRun.sql,01-tables\02-LabelPrintItem.sql,01-tables\03-LabelPrintJob.sql,01-tables\04-LabelPrintRunEvent.sql,02-constraints\01-FK-LabelPrintItem-CurrentJob.sql
+
+
+PERMISSIONS THE APP NEEDS (not scripted)
+----------------------------------------
+
+  ConnectionStrings:App login     SELECT, INSERT, UPDATE on dbo.LabelPrintRun, dbo.LabelPrintItem,
+                                  dbo.LabelPrintJob, dbo.LabelPrintRunEvent (no DELETE, no ALTER)
+  ConnectionStrings:Source login  SELECT on the tables the source query reads (read-only)
+
+
+NOT PART OF THE DEPLOYMENT
+--------------------------
+
+  ops\run-status.sql   hand-run, read-only: the open run, counts, outstanding jobs, last completed, events
+  ops\find-item.sql    hand-run, read-only: a label by ID / PartNumber / JobNumber with all its jobs

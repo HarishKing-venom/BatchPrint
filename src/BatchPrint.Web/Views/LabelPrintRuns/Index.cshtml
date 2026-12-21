@@ -1,0 +1,61 @@
+@model IndexViewModel
+@{
+    ViewData["Title"] = Model.Run is { } r ? $"Run #{r.RunId} · {r.Status}" : "Batch Print";
+}
+
+@if (Model.Run is null)
+{
+    <section class="card start">
+        <h1>No run in progress.</h1>
+        <p class="muted">Load data runs the green-tag query and copies every row into a new run. Nothing prints until you press Start.</p>
+        <form method="post" asp-action="LoadData">
+            <button class="primary" data-busy="Loading…">Load data</button>
+        </form>
+        @if (Model.LoadErrors.Count > 0)
+        {
+            <ul class="errors">
+                @foreach (var error in Model.LoadErrors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        }
+    </section>
+}
+else
+{
+    var run = Model.Run;
+
+    @* Refreshed every few seconds by site.js. Everything outside it stays put, so typing isn't wiped. *@
+    <div id="status-panel" data-url="@Url.Action("StatusPanel", new { id = run.RunId })" data-refresh-ms="@Model.RefreshMs">
+        <partial name="_StatusPanel" model="run" />
+    </div>
+
+    <section class="card tools">
+        @if (run.CanReprint)
+        {
+            <form method="post" asp-action="Reprint" asp-route-id="@run.RunId" class="inline" data-reprint>
+                <label for="from">Reprint from label #</label>
+                <input id="from" name="FromSequenceNo" type="number" min="1" max="@run.TotalItems" required>
+                <button>Reprint</button>
+            </form>
+        }
+        <form method="get" asp-action="Index" class="inline">
+            <label for="q">Find label</label>
+            <input id="q" name="q" value="@Model.Query" placeholder="ID, PartNumber or JobNumber" required>
+            <button>Find</button>
+            @if (Model.Query is not null)
+            {
+                <a href="/">Clear</a>
+            }
+        </form>
+    </section>
+
+    @if (Model.FindResults is not null)
+    {
+        <section class="card">
+            <h2>Labels matching “@Model.Query”</h2>
+            <partial name="_ItemTable" model="@(new ItemTableViewModel(run.RunId, run.CanReprint, Model.FindResults, Model.Query))" />
+        </section>
+    }
+}

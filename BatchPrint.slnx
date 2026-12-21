@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/db/">
+    <File Path="db/script-execution-order.txt" />
+  </Folder>
+  <Project Path="src/BatchPrint.Web/BatchPrint.Web.csproj" />
+</Solution>

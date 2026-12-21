@@ -1,0 +1,87 @@
+@model StatusPanelViewModel
+@{
+    async Task Command(string action, string label, string css = "", string? confirm = null)
+    {
+        <form method="post" asp-action="@action" asp-route-id="@Model.RunId" data-confirm="@confirm">
+            <button class="@css">@label</button>
+        </form>
+    }
+
+    const string CancelConfirm = "Cancel this run? Labels not sent yet will not print.";
+}
+<div class="card" data-open="@(Model.IsOpen ? "true" : "false")" data-title="Run #@Model.RunId · @Model.Status · @Model.Percent%">
+    <div class="head">
+        <h1>Run #@Model.RunId <span class="badge @Model.Status.ToString().ToLowerInvariant()">@Model.Status</span></h1>
+        <div class="actions">
+            @switch (Model.Status)
+            {
+                case LabelPrintRunStatus.Created:
+                    await Command("Start", "Start", "primary");
+                    await Command("Cancel", "Cancel run", "danger", CancelConfirm);
+                    break;
+                case LabelPrintRunStatus.Running:
+                    await Command("Pause", "Pause");
+                    await Command("Cancel", "Cancel run", "danger", CancelConfirm);
+                    break;
+                case LabelPrintRunStatus.Paused:
+                    await Command("Resume", "Resume", "primary");
+                    await Command("Cancel", "Cancel run", "danger", CancelConfirm);
+                    break;
+                case LabelPrintRunStatus.Finished:
+                    if (Model.NotAcknowledged > 0)
+                    {
+                        await Command("Resume", "Resend not acknowledged");
+                    }
+                    await Command("Close", "Close run", "primary", "Close this run? Check the printer first: a closed run can't be reprinted.");
+                    break;
+            }
+        </div>
+    </div>
+
+    <div class="progress"><div style="width: @(Model.Percent)%"></div></div>
+    <div class="counts">
+        <span><strong>@Model.Completed.ToString("N0")</strong> of @Model.TotalItems.ToString("N0") completed</span>
+        <span>Failed <strong>@Model.Failed.ToString("N0")</strong></span>
+        <span>Unknown <strong>@Model.Unknown.ToString("N0")</strong></span>
+        <span>Not acknowledged <strong>@Model.NotAcknowledged.ToString("N0")</strong></span>
+        <span>Waiting <strong>@Model.Pending.ToString("N0")</strong></span>
+        <span>At the Print API <strong>@Model.Outstanding</strong></span>
+    </div>
+
+    @if (Model.Notice is { } notice)
+    {
+        <p class="banner @(Model.Status is LabelPrintRunStatus.Paused or LabelPrintRunStatus.Cancelled ? "" : "info")">@notice</p>
+    }
+
+    @if (Model.Warnings is { } warnings)
+    {
+        <p class="banner">@warnings</p>
+    }
+
+    @if (Model.LastCompleted is { } last)
+    {
+        <p class="last">
+            Last completed: <strong>#@last.SequenceNo</strong> · Part <strong>@last.PartNumber</strong> · Job <strong>@last.JobNumber</strong>
+            <span class="muted">· @last.Time?.ToString("HH':'mm':'ss")</span>
+        </p>
+    }
+
+    @if (Model.ProblemCount > 0)
+    {
+        <div class="head">
+            <h2>Problems (@Model.ProblemCount.ToString("N0"))</h2>
+            @if (Model.CanReprint && Model.Failed > 0)
+            {
+                <form method="post" asp-action="Reprint" asp-route-id="@Model.RunId" data-reprint>
+                    <input type="hidden" name="AllFailed" value="true">
+                    <button>Reprint failed (@Model.Failed.ToString("N0"))</button>
+                </form>
+            }
+        </div>
+        <partial name="_ItemTable" model="@(new ItemTableViewModel(Model.RunId, Model.CanReprint, Model.Problems, null))" />
+        @if (Model.ProblemCount > Model.Problems.Count)
+        {
+            <p class="muted">Showing the first @Model.Problems.Count.</p>
+        }
+    }
+</div>

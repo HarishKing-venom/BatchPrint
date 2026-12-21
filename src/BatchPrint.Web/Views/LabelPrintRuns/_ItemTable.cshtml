@@ -1,0 +1,39 @@
+@model ItemTableViewModel
+@if (Model.Rows.Count == 0)
+{
+    <p class="muted">No labels found.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr><th>#</th><th>ID</th><th>Part</th><th>Job</th><th>Status</th><th>Error</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                <tr>
+                    <td>@row.SequenceNo</td>
+                    <td>@row.InProcessGreenTagId</td>
+                    <td>@row.PartNumber</td>
+                    <td>@row.JobNumber</td>
+                    <td><span class="badge @row.Status.ToString().ToLowerInvariant()">@row.Status</span></td>
+                    <td class="error">@row.Error</td>
+                    <td>
+                        @if (Model.CanReprint && row.CanReprint)
+                        {
+                            <form method="post" asp-action="Reprint" asp-route-id="@Model.RunId" data-reprint>
+                                <input type="hidden" name="SequenceNo" value="@row.SequenceNo">
+                                @if (Model.Query is not null)
+                                {
+                                    <input type="hidden" name="q" value="@Model.Query">
+                                }
+                                <button class="small">Reprint</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
